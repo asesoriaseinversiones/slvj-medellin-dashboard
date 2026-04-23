@@ -1,5 +1,7 @@
-import fs from "fs";
-import path from "path";
+import { data } from "@/app/financial-data";
+import { buildAlerts, computeAll } from "@/lib/financial";
+
+const accent = "text-blue-700";
 
 function formatCOP(value: number) {
   return new Intl.NumberFormat("es-CO", {
@@ -9,97 +11,159 @@ function formatCOP(value: number) {
   }).format(value);
 }
 
+function formatPct(value: number) {
+  return `${value.toFixed(1)} %`;
+}
+
 export default function Home() {
-  const filePath = path.join(process.cwd(), "public/data/pnl.csv");
-  const file = fs.readFileSync(filePath, "utf8");
-
-  const rows = file
-    .trim()
-    .split("\n")
-    .slice(1)
-    .map((line) => {
-      const [month, revenue, cogs, labor, opex, ebitda] = line.split(",");
-
-      return {
-        month,
-        revenue: Number(revenue),
-        cogs: Number(cogs),
-        labor: Number(labor),
-        opex: Number(opex),
-        ebitda: Number(ebitda),
-      };
-    });
+  const months = computeAll(data);
+  const last = months[months.length - 1] ?? months[0];
+  const alerts = buildAlerts(months);
 
   return (
-    <main className="min-h-screen bg-white p-10 text-neutral-900">
-      <div className="mx-auto max-w-7xl space-y-10">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-neutral-500">
+    <main className="min-h-screen bg-white p-8 text-neutral-900 md:p-12">
+      <div className="mx-auto max-w-7xl space-y-14">
+        <header className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-neutral-500">
             SLVJ Medellín
           </p>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight">
-            Dashboard Financiero P&L
+          <h1 className="text-3xl font-semibold tracking-tight text-black md:text-4xl">
+            Dashboard financiero
           </h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-neutral-600">
-            Vista mensual de revenue, costos, nómina, gastos operativos y EBITDA.
+          <p className="max-w-2xl text-base leading-relaxed text-neutral-600">
+            Rentabilidad restaurante (Febrero–Marzo 2026). Indicadores clave
+            basados en el último mes con datos; el detalle completo figura en la
+            tabla.
           </p>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-4">
-          <div className="rounded-2xl border border-neutral-200 p-6">
-            <p className="text-sm text-neutral-500">Revenue Total</p>
-            <p className="mt-2 text-3xl font-semibold">
-              {formatCOP(rows.reduce((sum, row) => sum + row.revenue, 0))}
+          {last && (
+            <p className={`text-sm font-medium ${accent}`}>
+              KPIs referidos a: {last.month}
             </p>
-          </div>
+          )}
+        </header>
 
-          <div className="rounded-2xl border border-neutral-200 p-6">
-            <p className="text-sm text-neutral-500">EBITDA Total</p>
-            <p className="mt-2 text-3xl font-semibold text-green-600">
-              {formatCOP(rows.reduce((sum, row) => sum + row.ebitda, 0))}
-            </p>
-          </div>
+        {last && (
+          <section aria-label="Indicadores principales">
+            <h2 className="sr-only">KPIs principales</h2>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <KpiCard
+                label="Revenue (mes)"
+                value={formatCOP(last.revenue)}
+              />
+              <KpiCard label="EBITDA" value={formatCOP(last.ebitda)} />
+              <KpiCard
+                label="Margen EBITDA %"
+                value={formatPct(last.margenEbitdaPct)}
+              />
+              <KpiCard
+                label="Costo total %"
+                value={formatPct(last.pctTotalCost)}
+              />
+              <KpiCard
+                label="Nómina %"
+                value={formatPct(last.pctNomina)}
+              />
+              <KpiCard
+                label="Cocina %"
+                value={formatPct(last.pctCocina)}
+              />
+              <KpiCard label="Bar %" value={formatPct(last.pctBar)} />
+            </div>
+          </section>
+        )}
 
-          <div className="rounded-2xl border border-neutral-200 p-6">
-            <p className="text-sm text-neutral-500">Meses Analizados</p>
-            <p className="mt-2 text-3xl font-semibold">{rows.length}</p>
-          </div>
-
-          <div className="rounded-2xl border border-neutral-200 p-6">
-            <p className="text-sm text-neutral-500">Último Mes</p>
-            <p className="mt-2 text-3xl font-semibold">
-              {rows[rows.length - 1]?.month}
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-hidden rounded-2xl border border-neutral-200">
-          <table className="min-w-full divide-y divide-neutral-200">
-            <thead className="bg-neutral-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-neutral-600">Mes</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-neutral-600">Revenue</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-neutral-600">COGS</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-neutral-600">Labor</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-neutral-600">Opex</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-neutral-600">EBITDA</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 bg-white">
-              {rows.map((row) => (
-                <tr key={row.month}>
-                  <td className="px-6 py-4 text-sm font-medium text-neutral-900">{row.month}</td>
-                  <td className="px-6 py-4 text-sm text-neutral-600">{formatCOP(row.revenue)}</td>
-                  <td className="px-6 py-4 text-sm text-neutral-600">{formatCOP(row.cogs)}</td>
-                  <td className="px-6 py-4 text-sm text-neutral-600">{formatCOP(row.labor)}</td>
-                  <td className="px-6 py-4 text-sm text-neutral-600">{formatCOP(row.opex)}</td>
-                  <td className="px-6 py-4 text-sm font-semibold text-green-600">{formatCOP(row.ebitda)}</td>
+        <section aria-label="Desglose por mes" className="space-y-4">
+          <h2 className="text-lg font-semibold text-black">Desglose por mes</h2>
+          <div className="overflow-x-auto border border-neutral-200">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-left text-neutral-700">
+                  <th className="px-4 py-3 font-medium">Mes</th>
+                  <th className="px-4 py-3 font-medium">Revenue</th>
+                  <th className="px-4 py-3 font-medium">Cocina</th>
+                  <th className="px-4 py-3 font-medium">Bar</th>
+                  <th className="px-4 py-3 font-medium">Nómina</th>
+                  <th className="px-4 py-3 font-medium">Otros gastos</th>
+                  <th className="px-4 py-3 font-medium">EBITDA</th>
+                  <th className="px-4 py-3 font-medium">Margen EBITDA</th>
                 </tr>
+              </thead>
+              <tbody>
+                {months.map((m) => (
+                  <tr
+                    key={m.month}
+                    className="border-b border-neutral-100 last:border-0"
+                  >
+                    <td className="px-4 py-3 font-medium text-black">
+                      {m.month}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatCOP(m.revenue)}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatCOP(m.cocina)}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatCOP(m.bar)}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatCOP(m.nomina)}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatCOP(m.otros)}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-black">
+                      {formatCOP(m.ebitda)}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatPct(m.margenEbitdaPct)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-label="Alertas" className="space-y-4">
+          <h2 className="text-lg font-semibold text-black">Alertas</h2>
+          {alerts.length === 0 ? (
+            <p className="text-sm text-neutral-500">
+              Sin alertas (o sin revenue suficiente para evaluar umbrales).
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {alerts.map((a, i) => (
+                <li
+                  key={`${a.month}-${a.message}-${i}`}
+                  className={`border-l-4 px-4 py-3 text-sm ${
+                    a.severity === "danger"
+                      ? "border-red-600 bg-red-50 text-red-900"
+                      : "border-amber-500 bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  <span className="font-medium">{a.month}</span>
+                  <span className="mx-2 text-neutral-400">·</span>
+                  <span>{a.message}</span>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+          )}
+        </section>
       </div>
     </main>
+  );
+}
+
+function KpiCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border border-neutral-200 border-l-[3px] border-l-blue-700 bg-white px-5 py-6">
+      <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+        {label}
+      </p>
+      <p className="mt-3 text-2xl font-semibold tabular-nums text-black">
+        {value}
+      </p>
+    </div>
   );
 }
